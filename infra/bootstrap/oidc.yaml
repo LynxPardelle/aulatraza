@@ -37,7 +37,16 @@ Resources:
             Version: '2012-10-17'
             Statement:
               - Effect: Allow
-                Action: [lambda:GetFunction, lambda:GetFunctionConfiguration, lambda:GetRuntimeManagementConfig, lambda:ListTags, lambda:UpdateFunctionCode, lambda:UpdateFunctionConfiguration]
+                Action:
+                  - lambda:GetFunction
+                  - lambda:GetFunctionConfiguration
+                  - lambda:GetFunctionCodeSigningConfig
+                  - lambda:GetFunctionRecursionConfig
+                  - lambda:GetFunctionScalingConfig
+                  - lambda:GetRuntimeManagementConfig
+                  - lambda:ListTags
+                  - lambda:UpdateFunctionCode
+                  - lambda:UpdateFunctionConfiguration
                 Resource: !Ref FunctionArns
               - Effect: Allow
                 Action: [s3:GetObject, s3:GetObjectVersion]

@@ -2,7 +2,7 @@
 
 AulaTraza permite a un coordinador comprobar qué capacitación sigue vigente y abrir el PDF exacto que respaldó la decisión de un revisor. Cada expediente conserva el curso, su revisión, el grupo, el participante y el historial de evidencias. La consola incluye carga de PDF, revisión, filtros y exportación CSV.
 
-**Dominio configurado para producción** · `aulatraza.lynxpardelle.com`
+**Beta por invitación** · [Guía de acceso y primer expediente](docs/BETA.md) · `aulatraza.lynxpardelle.com`
 
 ## Probar con datos ficticios
 
