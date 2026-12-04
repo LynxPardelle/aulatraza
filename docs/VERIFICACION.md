@@ -10,6 +10,15 @@
 
 GitHub Actions aprobó el código de producto y la preparación OIDC del commit `ed538da` en [la ejecución 47234950443](https://github.com/LynxPardelle/aulatraza/actions/runs/47234950443). El job de despliegue AWS quedó omitido.
 
+## Primera instalación en AWS
+
+El 3 de diciembre de 2026 CloudFormation terminó los stacks `aulatraza-development` y `aulatraza-testing` en us-east-1. Las distribuciones de CloudFront sirvieron la portada Angular con SSR y un bundle cuyo SHA-256 coincide con el artefacto de CI. Las dos URL devolvieron el ambiente correcto en la ruta de salud y 401 al consultar cursos sin sesión.
+
+- Desarrollo: https://aulatraza-dev.lynxpardelle.com/api/health
+- Testing: https://aulatraza-test.lynxpardelle.com/api/health
+
+Estas comprobaciones públicas pueden repetirse sin una cuenta. El [recorrido de navegador](../tools/qa/README.md) usa identidades y archivos ficticios para probar las operaciones privadas.
+
 ## Evidencia histórica de la base original
 
 Los enlaces de noviembre conservan el nombre del repositorio que tenían al capturar la evidencia.
