@@ -1,5 +1,18 @@
 # Verificación de AulaTraza
 
+## Beta por invitación en AWS · 3 de diciembre de 2026
+
+La [beta en producción](https://aulatraza.lynxpardelle.com) corresponde a la [versión v0.1.0-beta.1](https://github.com/LynxPardelle/aulatraza/releases/tag/v0.1.0-beta.1), publicada sobre el [commit d415f17](https://github.com/LynxPardelle/aulatraza/commit/d415f1713f24ff0831a381c8cd33060496aefc87). El dominio sirvió Angular con SSR por HTTPS. El SHA-256 del bundle coincidió con el artefacto de CI, la ruta de salud identificó producción y la consulta de cursos sin sesión devolvió HTTP 401.
+
+| Ambiente y prueba | Resultado observado |
+| --- | --- |
+| Testing · Chrome · `6510476d546a40119afbc930f7cf9438` | Dos usuarios ficticios iniciaron sesión con Cognito y PKCE. Cada uno abrió su organización y el acceso cruzado devolvió 403. El coordinador creó curso y grupo, inscribió al participante, subió un PDF a S3 y lo aprobó. El historial mostró las revisiones 1 y 2. El PDF histórico descargado conservó el SHA-256 del original y el CSV incluyó el registro aceptado con su revisión. Se retiraron las identidades, los registros y las versiones S3 de prueba. |
+| Testing · roles · `qa-0135282fb1ce4461a22a7bbffbfa4703` | El instructor registró la evidencia y un revisor distinto tomó la decisión. La prueba distinguió ambos autores y la consulta a un grupo ajeno devolvió 403. |
+| Testing · restauración · `b4c8376fca7b4f96b8c1af26d1a0dfdf` | Tras corregir un registro ficticio, la restauración a un punto en el tiempo de DynamoDB recuperó la decisión original. La versión S3 referenciada por esa decisión devolvió los bytes originales y se verificó su SHA-256. Se eliminaron la tabla restaurada, el registro de prueba y las versiones de archivo, y se comprobó su ausencia. |
+| Producción · Chrome · `9408aeb3d80f4f8b98b639e3839f2f38` | Una cuenta temporal inició sesión con Cognito y PKCE, abrió el catálogo de su organización y cerró sesión. Se comprobó la eliminación de la cuenta y su membresía. |
+
+El [procedimiento de navegador](../tools/qa/README.md) y el [ensayo de recuperación](../tools/recover-testing.py) usan datos ficticios. Quedan pendientes el acuerdo de retención con el comprador y el piloto con una organización real.
+
 ## Incremento del 3 de diciembre de 2026
 
 - Node 24: 22 pruebas aprobadas de dominio, salud, configuración, autorización por organización y grupo, recibos, historial y adaptadores de almacenamiento. La demo recorre por HTTP el alta de curso, inscripción, carga de PDF, revisión, vigencia en el límite y descarga exacta.
