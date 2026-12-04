@@ -1,5 +1,5 @@
 {
-  "repository": "LynxPardelle/capacitacion-y-evidencias",
+  "repository": "LynxPardelle/aulatraza",
   "defaultBranch": "main",
   "environments": {
     "development": "development",
@@ -31,7 +31,7 @@
       "name": "ZooBeriah - promocion por metadatos",
       "target": "actions",
       "source_type": "Repository",
-      "source": "LynxPardelle/capacitacion-y-evidencias",
+      "source": "LynxPardelle/aulatraza",
       "enforcement": "active",
       "conditions": {
         "workflow_path": {
@@ -56,10 +56,10 @@
       "updated_at": "2026-11-19T13:12:44.866-06:00",
       "_links": {
         "self": {
-          "href": "https://api.github.com/repos/LynxPardelle/capacitacion-y-evidencias/actions/policies/16288"
+          "href": "https://api.github.com/repos/LynxPardelle/aulatraza/actions/policies/16288"
         },
         "html": {
-          "href": "https://github.com/LynxPardelle/capacitacion-y-evidencias/settings/actions/rules/16288"
+          "href": "https://github.com/LynxPardelle/aulatraza/settings/actions/rules/16288"
         }
       }
     },
@@ -68,7 +68,7 @@
       "name": "ZooBeriah - eventos de CI y entrega",
       "target": "actions",
       "source_type": "Repository",
-      "source": "LynxPardelle/capacitacion-y-evidencias",
+      "source": "LynxPardelle/aulatraza",
       "enforcement": "active",
       "conditions": {
         "workflow_path": {
@@ -95,10 +95,10 @@
       "updated_at": "2026-11-19T13:13:55.432-06:00",
       "_links": {
         "self": {
-          "href": "https://api.github.com/repos/LynxPardelle/capacitacion-y-evidencias/actions/policies/16293"
+          "href": "https://api.github.com/repos/LynxPardelle/aulatraza/actions/policies/16293"
         },
         "html": {
-          "href": "https://github.com/LynxPardelle/capacitacion-y-evidencias/settings/actions/rules/16293"
+          "href": "https://github.com/LynxPardelle/aulatraza/settings/actions/rules/16293"
         }
       }
     }

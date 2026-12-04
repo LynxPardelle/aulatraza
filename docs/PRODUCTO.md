@@ -1,4 +1,4 @@
-# Capacitación y Evidencias
+# AulaTraza
 
 El producto permite a una empresa o academia organizar grupos, registrar cursos completados y localizar la evidencia vigente de cada participante. El comprador inicial es la persona que coordina capacitación recurrente en una organización. La propuesta comercial combina alta del catálogo y grupos con una suscripción por organización y participantes activos.
 
@@ -24,7 +24,9 @@ La etiqueta de vigencia es administrativa. Las constancias de esta aplicación d
 
 ## Base implementada
 
-La primera regla pura comprueba curso, revisión, revocación y fechas civiles reales. Las pruebas cubren vencimiento, año bisiesto, evidencia faltante y política inválida. La infraestructura inicial expone la salud del proceso y reserva una tabla y un bucket privados por entorno. La autenticación, los grupos, las cargas, las revisiones y los reportes pertenecen a las siguientes fases.
+AulaTraza reúne en el mismo expediente al participante, la revisión del curso, el PDF y las decisiones que respaldan su vigencia. El catálogo, las inscripciones por grupo, el historial de decisiones y la exportación CSV se operan desde la consola Angular. Cada consulta de negocio requiere pertenencia a la organización y cada revisión respeta el acceso al grupo. Una corrección conserva la evidencia de la decisión anterior.
+
+El nombre comercial combina aula y trazabilidad. El sitio de producción configurado es `aulatraza.lynxpardelle.com`. El piloto local usa exclusivamente datos ficticios. La retención para participantes reales debe acordarse con la organización antes de incorporarlos.
 
 ## Uso de material previo
 

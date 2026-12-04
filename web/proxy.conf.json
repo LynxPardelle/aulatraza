@@ -1,5 +1,13 @@
 {
-  "/api": {
+  "/api/**": {
+    "target": "http://127.0.0.1:4201",
+    "secure": false
+  },
+  "/runtime-config.json": {
+    "target": "http://127.0.0.1:4201",
+    "secure": false
+  },
+  "/demo-files/**": {
     "target": "http://127.0.0.1:4201",
     "secure": false
   }
