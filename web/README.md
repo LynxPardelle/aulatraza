@@ -1,59 +1,9 @@
-# ZooRoundTwoWeb
+# AulaTraza · Consola Angular
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.0.
+En la raíz usa `npm run dev:api` y `npm run dev:web`. La compilación de producción genera el navegador y el servidor Angular en `web/dist/aulatraza/`. El adaptador Lambda invoca `render(request)` en `server/server.mjs`.
 
-## Development server
+La configuración pública se obtiene de `/runtime-config.json`. Requiere el origen HTTPS de Cognito en `cognitoDomain` y el identificador público en `clientId`. El callback y la salida usan la raíz del origen web. El navegador usa Authorization Code con PKCE y mantiene el token de acceso en memoria hasta el cierre o el vencimiento. Si la identidad local no está configurada, la consola muestra el estado de acceso y la comprobación de salud.
 
-To start a local development server, run:
+El usuario introduce el identificador de organización que le entrega su coordinador. Las operaciones verifican el acceso en la API. Los PDF se envían directamente a S3 con el formulario firmado y la confirmación registra la versión recibida.
 
-```bash
-ng serve
-```
-
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
-```bash
-ng generate component component-name
-```
-
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
-
-```bash
-ng generate --help
-```
-
-## Building
-
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+Para probar con datos ficticios, inicia `node services/local-server.mjs --demo` en la raíz y abre la consola con `npm run dev:web`. En localhost, elige **Abrir demo local** y abre la organización `demo`. Este modo usa almacenamiento de demostración y termina al cerrar el servidor.

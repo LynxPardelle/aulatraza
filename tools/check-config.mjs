@@ -6,6 +6,10 @@ export function stageForBranch(branch){
  if(!stage)throw new Error('Branch is not an environment lane: '+branch);
  return stage;
 }
+export function deployEnabled(branch, variables) {
+ const stage = stageForBranch(branch);
+ return variables.ENABLE_AWS_DEPLOY === 'true' && variables['ENABLE_AWS_DEPLOY_' + stage.toUpperCase()] === 'true';
+}
 export function validateEnvironments(environments){
  if(Object.keys(environments).sort().join(',')!==Object.keys(lanes).sort().join(','))throw new Error('Exactly three environments required');
  const stacks=new Set();
@@ -20,6 +24,7 @@ export function validateEnvironments(environments){
 if(process.argv[1]===fileURLToPath(import.meta.url)){
  const environments=validateEnvironments(JSON.parse(await readFile(new URL('../infra/environments.json',import.meta.url),'utf8')));
  const branch=process.argv[2];
+ if (process.argv.includes('--require-enabled') && !deployEnabled(branch, process.env)) throw new Error('Deployment is disabled for this branch');
  if(branch)console.log(JSON.stringify(environments[stageForBranch(branch)]));
  else console.log('Three isolated environments verified.');
 }

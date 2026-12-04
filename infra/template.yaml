@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: capacitacion-y-evidencias health and isolated data foundation.
+Description: AulaTraza - Angular SSR y microservicios de capacitacion.
 
 Parameters:
   Stage:
@@ -11,19 +11,85 @@ Parameters:
       - testing
       - production
 
+  CertificateArn:
+    Type: String
+    AllowedPattern: 'arn:aws:acm:us-east-1:[0-9]{12}:certificate/[a-fA-F0-9-]+'
+    Description: ACM certificate in us-east-1 that covers the public hostname.
+  HostedZoneId:
+    Type: AWS::Route53::HostedZone::Id
+    Description: Public hosted zone for lynxpardelle.com.
+
+Mappings:
+  Sites:
+    development:
+      Host: aulatraza-dev.lynxpardelle.com
+    testing:
+      Host: aulatraza-test.lynxpardelle.com
+    production:
+      Host: aulatraza.lynxpardelle.com
+
+Globals:
+  Function:
+    Runtime: nodejs24.x
+    Timeout: 15
+
 Conditions:
   IsProduction: !Equals [!Ref Stage, production]
 
 Resources:
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: true
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      UsernameConfiguration:
+        CaseSensitive: false
+      DeletionProtection: !If [IsProduction, ACTIVE, INACTIVE]
+
+  UserPoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      Domain: !Sub 'aulatraza-${Stage}-${AWS::AccountId}-${AWS::Region}'
+      UserPoolId: !Ref UserPool
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref UserPool
+      GenerateSecret: false
+      PreventUserExistenceErrors: ENABLED
+      SupportedIdentityProviders: [COGNITO]
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid]
+      ExplicitAuthFlows: [ALLOW_REFRESH_TOKEN_AUTH]
+      CallbackURLs:
+        - !Sub
+          - 'https://${Host}/'
+          - Host: !FindInMap [Sites, !Ref Stage, Host]
+      LogoutURLs:
+        - !Sub
+          - 'https://${Host}/'
+          - Host: !FindInMap [Sites, !Ref Stage, Host]
+
   ProductApi:
     Type: AWS::Serverless::HttpApi
     Properties:
       StageName: '$default'
+      Auth:
+        Authorizers:
+          CognitoJwt:
+            IdentitySource: '$request.header.Authorization'
+            JwtConfiguration:
+              issuer: !Sub 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${UserPool}'
+              audience: [!Ref UserPoolClient]
       AccessLogSettings:
         DestinationArn: !GetAtt ApiLogGroup.Arn
         Format: '{"requestId":"$context.requestId","routeKey":"$context.routeKey","status":"$context.status"}'
       Tags:
-        Product: capacitacion-y-evidencias
+        Product: aulatraza
         Stage: !Ref Stage
 
   ApiLogGroup:
@@ -63,7 +129,6 @@ Resources:
     Properties:
       CodeUri: ../services/health/
       Handler: index.handler
-      Runtime: nodejs24.x
       Architectures:
         - arm64
       MemorySize: 128
@@ -72,7 +137,7 @@ Resources:
       Environment:
         Variables:
           STAGE: !Ref Stage
-          PRODUCT_SLUG: capacitacion-y-evidencias
+          PRODUCT_SLUG: aulatraza
       LoggingConfig:
         LogFormat: JSON
         LogGroup: !Ref HealthLogGroup
@@ -85,8 +150,245 @@ Resources:
             Method: GET
             PayloadFormatVersion: '2.0'
       Tags:
-        Product: capacitacion-y-evidencias
+        Product: aulatraza
         Stage: !Ref Stage
+
+  CoursesLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 14
+
+  CoursesFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildProperties:
+        UseNpmCi: true
+    Properties:
+      CodeUri: ../services/
+      Handler: courses/index.handler
+      LoggingConfig:
+        LogFormat: JSON
+        LogGroup: !Ref CoursesLogs
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref TrainingTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:Query
+                - dynamodb:PutItem
+                - dynamodb:ConditionCheckItem
+              Resource: !GetAtt TrainingTable.Arn
+      Events:
+        GETCourses:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ProductApi
+            Path: /api/orgs/{orgId}/courses
+            Method: GET
+            Auth:
+              Authorizer: CognitoJwt
+              AuthorizationScopes: [openid]
+        POSTCourses:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ProductApi
+            Path: /api/orgs/{orgId}/courses
+            Method: POST
+            Auth:
+              Authorizer: CognitoJwt
+              AuthorizationScopes: [openid]
+
+  GroupsLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 14
+
+  GroupsFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildProperties:
+        UseNpmCi: true
+    Properties:
+      CodeUri: ../services/
+      Handler: groups/index.handler
+      LoggingConfig:
+        LogFormat: JSON
+        LogGroup: !Ref GroupsLogs
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref TrainingTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:Query
+                - dynamodb:PutItem
+                - dynamodb:ConditionCheckItem
+              Resource: !GetAtt TrainingTable.Arn
+      Events:
+        GETGroups:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ProductApi
+            Path: /api/orgs/{orgId}/groups
+            Method: GET
+            Auth:
+              Authorizer: CognitoJwt
+              AuthorizationScopes: [openid]
+        POSTGroups:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ProductApi
+            Path: /api/orgs/{orgId}/groups
+            Method: POST
+            Auth:
+              Authorizer: CognitoJwt
+              AuthorizationScopes: [openid]
+        GETParticipants:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ProductApi
+            Path: /api/orgs/{orgId}/groups/{groupId}/participants
+            Method: GET
+            Auth:
+              Authorizer: CognitoJwt
+              AuthorizationScopes: [openid]
+        POSTParticipants:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ProductApi
+            Path: /api/orgs/{orgId}/groups/{groupId}/participants
+            Method: POST
+            Auth:
+              Authorizer: CognitoJwt
+              AuthorizationScopes: [openid]
+
+  EvidenceLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 14
+
+  EvidenceFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildProperties:
+        UseNpmCi: true
+    Properties:
+      CodeUri: ../services/
+      Handler: evidence/index.handler
+      LoggingConfig:
+        LogFormat: JSON
+        LogGroup: !Ref EvidenceLogs
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref TrainingTable
+          EVIDENCE_BUCKET: !Ref EvidenceBucket
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:Query
+                - dynamodb:PutItem
+                - dynamodb:ConditionCheckItem
+              Resource: !GetAtt TrainingTable.Arn
+            - Effect: Allow
+              Action:
+                - s3:PutObject
+                - s3:GetObjectVersion
+              Resource:
+                - !Sub '${EvidenceBucket.Arn}/staging/*'
+                - !Sub '${EvidenceBucket.Arn}/evidence/*'
+            - Effect: Allow
+              Action: s3:GetObject
+              Resource: !Sub '${EvidenceBucket.Arn}/evidence/*'
+      Events:
+        POSTUpload:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ProductApi
+            Path: /api/orgs/{orgId}/groups/{groupId}/uploads
+            Method: POST
+            Auth:
+              Authorizer: CognitoJwt
+              AuthorizationScopes: [openid]
+        POSTEvidence:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ProductApi
+            Path: /api/orgs/{orgId}/groups/{groupId}/evidence
+            Method: POST
+            Auth:
+              Authorizer: CognitoJwt
+              AuthorizationScopes: [openid]
+        POSTReview:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ProductApi
+            Path: /api/orgs/{orgId}/groups/{groupId}/evidence/{evidenceId}/review
+            Method: POST
+            Auth:
+              Authorizer: CognitoJwt
+              AuthorizationScopes: [openid]
+        GETHistory:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ProductApi
+            Path: /api/orgs/{orgId}/groups/{groupId}/evidence/{evidenceId}/history
+            Method: GET
+            Auth:
+              Authorizer: CognitoJwt
+              AuthorizationScopes: [openid]
+        GETDownload:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ProductApi
+            Path: /api/orgs/{orgId}/groups/{groupId}/evidence/{evidenceId}/download
+            Method: GET
+            Auth:
+              Authorizer: CognitoJwt
+              AuthorizationScopes: [openid]
+
+  ReportsLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 14
+
+  ReportsFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildProperties:
+        UseNpmCi: true
+    Properties:
+      CodeUri: ../services/
+      Handler: reports/index.handler
+      LoggingConfig:
+        LogFormat: JSON
+        LogGroup: !Ref ReportsLogs
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref TrainingTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:Query
+              Resource: !GetAtt TrainingTable.Arn
+      Events:
+        GETReport:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ProductApi
+            Path: /api/orgs/{orgId}/groups/{groupId}/report
+            Method: GET
+            Auth:
+              Authorizer: CognitoJwt
+              AuthorizationScopes: [openid]
 
   TrainingTable:
     Type: AWS::DynamoDB::Table
@@ -94,6 +396,9 @@ Resources:
     UpdateReplacePolicy: Retain
     Properties:
       BillingMode: PAY_PER_REQUEST
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
       AttributeDefinitions:
         - AttributeName: pk
           AttributeType: S
@@ -111,7 +416,7 @@ Resources:
       DeletionProtectionEnabled: !If [IsProduction, true, false]
       Tags:
         - Key: Product
-          Value: capacitacion-y-evidencias
+          Value: aulatraza
         - Key: Stage
           Value: !Ref Stage
 
@@ -125,6 +430,16 @@ Resources:
         IgnorePublicAcls: true
         BlockPublicPolicy: true
         RestrictPublicBuckets: true
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins:
+              - !Sub
+                - 'https://${Host}'
+                - Host: !FindInMap [Sites, !Ref Stage, Host]
+            AllowedMethods: [POST, GET]
+            AllowedHeaders: ['*']
+            ExposedHeaders: [x-amz-version-id]
+            MaxAge: 300
       OwnershipControls:
         Rules:
           - ObjectOwnership: BucketOwnerEnforced
@@ -146,7 +461,7 @@ Resources:
               DaysAfterInitiation: 7
       Tags:
         - Key: Product
-          Value: capacitacion-y-evidencias
+          Value: aulatraza
         - Key: Stage
           Value: !Ref Stage
 
@@ -168,10 +483,200 @@ Resources:
               Bool:
                 aws:SecureTransport: false
 
+  FrontendLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 14
+
+  FrontendFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../web/dist/aulatraza/
+      Handler: index.handler
+      MemorySize: 768
+      Architectures: [arm64]
+      FunctionUrlConfig:
+        AuthType: AWS_IAM
+      LoggingConfig:
+        LogFormat: JSON
+        LogGroup: !Ref FrontendLogs
+      Environment:
+        Variables:
+          PUBLIC_ORIGIN: !Sub
+            - 'https://${Host}'
+            - Host: !FindInMap [Sites, !Ref Stage, Host]
+          NG_ALLOWED_HOSTS: !FindInMap [Sites, !Ref Stage, Host]
+          COGNITO_DOMAIN: !Sub 'https://${UserPoolDomain}.auth.${AWS::Region}.amazoncognito.com'
+          COGNITO_CLIENT_ID: !Ref UserPoolClient
+
+  AssetsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  FrontendOac:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub 'aulatraza-${Stage}-lambda'
+        OriginAccessControlOriginType: lambda
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  AssetsOac:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub 'aulatraza-${Stage}-s3'
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        IPV6Enabled: true
+        HttpVersion: http2and3
+        PriceClass: PriceClass_100
+        Aliases:
+          - !FindInMap [Sites, !Ref Stage, Host]
+        ViewerCertificate:
+          AcmCertificateArn: !Ref CertificateArn
+          SslSupportMethod: sni-only
+          MinimumProtocolVersion: TLSv1.2_2021
+        Origins:
+          - Id: frontend
+            DomainName: !Select [2, !Split ['/', !GetAtt FrontendFunctionUrl.FunctionUrl]]
+            OriginAccessControlId: !Ref FrontendOac
+            CustomOriginConfig:
+              OriginProtocolPolicy: https-only
+          - Id: assets
+            DomainName: !GetAtt AssetsBucket.RegionalDomainName
+            OriginAccessControlId: !Ref AssetsOac
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+          - Id: api
+            DomainName: !Sub '${ProductApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
+            CustomOriginConfig:
+              OriginProtocolPolicy: https-only
+        DefaultCacheBehavior:
+          TargetOriginId: frontend
+          ViewerProtocolPolicy: redirect-to-https
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # CachingDisabled
+          Compress: true
+        CacheBehaviors:
+          - PathPattern: '/api/*'
+            TargetOriginId: api
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+          - PathPattern: '*.js'
+            TargetOriginId: assets
+            ViewerProtocolPolicy: redirect-to-https
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # CachingOptimized
+            Compress: true
+          - PathPattern: '*.css'
+            TargetOriginId: assets
+            ViewerProtocolPolicy: redirect-to-https
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # CachingOptimized
+            Compress: true
+          - PathPattern: '/media/*'
+            TargetOriginId: assets
+            ViewerProtocolPolicy: redirect-to-https
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # CachingOptimized
+            Compress: true
+          - PathPattern: '/assets/*'
+            TargetOriginId: assets
+            ViewerProtocolPolicy: redirect-to-https
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # CachingOptimized
+            Compress: true
+          - PathPattern: '/favicon.ico'
+            TargetOriginId: assets
+            ViewerProtocolPolicy: redirect-to-https
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # CachingOptimized
+            Compress: true
+
+  FrontendUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref FrontendFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: cloudfront.amazonaws.com
+      FunctionUrlAuthType: AWS_IAM
+      SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}'
+
+  FrontendInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref FrontendFunction
+      Action: lambda:InvokeFunction
+      Principal: cloudfront.amazonaws.com
+      InvokedViaFunctionUrl: true
+      SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}'
+
+  AssetsPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref AssetsBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: cloudfront.amazonaws.com}
+            Action: s3:GetObject
+            Resource: !Sub '${AssetsBucket.Arn}/*'
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}'
+          - Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt AssetsBucket.Arn, !Sub '${AssetsBucket.Arn}/*']
+            Condition:
+              Bool:
+                aws:SecureTransport: false
+
+  Dns:
+    Type: AWS::Route53::RecordSetGroup
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      RecordSets:
+        - Name: !FindInMap [Sites, !Ref Stage, Host]
+          Type: A
+          AliasTarget:
+            DNSName: !GetAtt Distribution.DomainName
+            HostedZoneId: Z2FDTNDATAQYW2
+        - Name: !FindInMap [Sites, !Ref Stage, Host]
+          Type: AAAA
+          AliasTarget:
+            DNSName: !GetAtt Distribution.DomainName
+            HostedZoneId: Z2FDTNDATAQYW2
+
 Outputs:
+  FrontendUrl:
+    Value: !Sub
+      - 'https://${Host}'
+      - Host: !FindInMap [Sites, !Ref Stage, Host]
+  AssetsBucketName:
+    Value: !Ref AssetsBucket
+  EvidenceBucketName:
+    Value: !Ref EvidenceBucket
+  UserPoolId:
+    Value: !Ref UserPool
   HealthUrl:
     Description: Public liveness endpoint.
     Value: !Sub 'https://${ProductApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/api/health'
   DataTable:
-    Description: Product-owned table reserved for authenticated business handlers.
+    Description: Organization-scoped training records.
     Value: !Ref TrainingTable
