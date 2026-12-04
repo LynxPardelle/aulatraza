@@ -29,9 +29,24 @@ upload_assets "$existing_bucket"
 (
   cd infra
   sam build --config-env "$stage"
+  # SAM sends an empty tag set unless --tags is explicit. Keep each pair in one argument.
+  tag_lines=$(aws cloudformation describe-stacks --stack-name "$stack" --query 'Stacks[0].Tags' --output json |
+    node --input-type=module -e '
+      import {readFileSync} from "node:fs";
+      for (const {Key, Value = ""} of JSON.parse(readFileSync(0, "utf8")) ?? []) {
+        // A leading space selects SAM’s quoted-pair parser when the data itself contains "=".
+        const prefix = Key.includes("=") || Value.includes("=") ? " " : "";
+        console.log(prefix + JSON.stringify(Key) + "=" + JSON.stringify(Value));
+      }')
+  tag_args=()
+  if [[ -n "$tag_lines" ]]; then
+    mapfile -t pairs <<< "$tag_lines"
+    tag_args=(--tags "${pairs[@]}")
+  fi
   sam deploy --config-env "$stage" --config-file ../../samconfig.toml \
     --template-file .aws-sam/build/template.yaml --no-confirm-changeset --no-fail-on-empty-changeset \
     --s3-bucket "${SAM_ARTIFACT_BUCKET:?}" --s3-prefix "releases/$stage" --role-arn "${CLOUDFORMATION_ROLE_ARN:?}" \
+    "${tag_args[@]}" \
     --parameter-overrides "Stage=$stage" "CertificateArn=${ACM_CERTIFICATE_ARN:?}" "HostedZoneId=${HOSTED_ZONE_ID:?}"
 )
 origin=$(output FrontendUrl)

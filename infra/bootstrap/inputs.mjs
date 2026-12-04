@@ -4,12 +4,13 @@ import { pathToFileURL } from 'node:url';
 const repository = 'LynxPardelle/aulatraza';
 const branches = { development: 'development', testing: 'testing', production: 'main' };
 const functions = ['HealthFunction','CoursesFunction','GroupsFunction','EvidenceFunction','ReportsFunction','FrontendFunction'];
+const runtimeRoles = ['HealthRole','CoursesFunctionRole','GroupsFunctionRole','EvidenceFunctionRole','ReportsFunctionRole','FrontendFunctionRole'];
 const output = (stack, name) => stack.Outputs?.find(field => field.OutputKey === name)?.OutputValue;
 function check(condition, detail) { if (!condition) throw new Error(detail); }
 
 // Pure validation is shared with the fixture test. Inputs are exclusively
 // resource names/metadata, never environment variables, credentials or objects.
-export function parameters({stage, region, account, app, storage, resources, repo, oidc, env, policies, provider}) {
+export function parameters({stage, region, account, app, storage, resources, roleArns, repo, oidc, env, policies, provider}) {
   check(Object.hasOwn(branches,stage), 'Ambiente desconocido.');
   check(/^[0-9]{12}$/.test(account) && /^[a-z]{2}-[a-z]+-[0-9]+$/.test(region), 'Cuenta/región inválida.');
   const appName = 'aulatraza-' + stage;
@@ -36,12 +37,21 @@ export function parameters({stage, region, account, app, storage, resources, rep
     check(/^[A-Za-z0-9_-]{1,64}$/.test(name), 'Nombre Lambda no válido.');
     return 'arn:aws:lambda:' + region + ':' + account + ':function:' + name;
   });
+  const runtimeArns = runtimeRoles.map(logical => {
+    const name = one(logical,'AWS::IAM::Role');
+    const arn = roleArns[name];
+    check(typeof arn === 'string' && arn.startsWith('arn:aws:iam::'+account+':role/') && arn.split('/').at(-1) === name &&
+      /^arn:aws:iam::[0-9]{12}:role\/[A-Za-z0-9+=,.@_/-]+$/.test(arn), 'ARN de rol de ejecución no válido.');
+    return arn;
+  });
   const assets = one('AssetsBucket','AWS::S3::Bucket');
   const artifacts = output(storage,'ArtifactBucket');
+  const zone = app.Parameters.find(p => p.ParameterKey === 'HostedZoneId')?.ParameterValue;
+  check(typeof zone === 'string' && /^Z[A-Z0-9]+$/.test(zone), 'La zona de la aplicación no es identificable.');
   check(output(app,'AssetsBucketName') === assets && typeof artifacts === 'string' && /^[a-z0-9.-]{3,63}$/.test(artifacts) &&
     assets !== artifacts && assets !== one('EvidenceBucket','AWS::S3::Bucket'), 'Los buckets deben ser independientes.');
   const entries = {Stage:stage,GitHubSubjectPrefix:subject,ApplicationStackId:app.StackId,
-    FunctionArns:functionArns.join(','),ArtifactBucket:artifacts,AssetBucket:assets};
+    FunctionArns:functionArns.join(','),RuntimeRoleArns:runtimeArns.join(','),ArtifactBucket:artifacts,AssetBucket:assets,SiteZoneId:zone};
   return Object.entries(entries).map(([ParameterKey,ParameterValue]) => ({ ParameterKey,ParameterValue }));
 }
 
@@ -53,8 +63,11 @@ function inspect(stage,region) {
   const account = aws('sts','get-caller-identity').Account;
   const appName = 'aulatraza-' + stage;
   const stack = name => aws('cloudformation','describe-stacks','--stack-name',name).Stacks[0];
+  const resources = aws('cloudformation','list-stack-resources','--stack-name',appName).StackResourceSummaries;
+  const roleArns = Object.fromEntries(resources.filter(r => r.ResourceType === 'AWS::IAM::Role' && runtimeRoles.includes(r.LogicalResourceId))
+    .map(r => [r.PhysicalResourceId, aws('iam','get-role','--role-name',r.PhysicalResourceId,'--query','Role.Arn')]));
   const values = parameters({stage,region,account,app:stack(appName),storage:stack(appName+'-artifacts'),
-    resources:aws('cloudformation','list-stack-resources','--stack-name',appName).StackResourceSummaries,
+    resources,roleArns,
     repo:gh(''),oidc:gh('/actions/oidc/customization/sub'),env:gh('/environments/'+stage),
     policies:gh('/environments/'+stage+'/deployment-branch-policies?per_page=100'),
     provider:aws('iam','get-open-id-connect-provider','--open-id-connect-provider-arn',

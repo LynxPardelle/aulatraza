@@ -1,6 +1,6 @@
 ---
 goal: Establecer la base serverless y el plan de AulaTraza
-version: '2.0'
+version: '2.1'
 date_created: 2026-11-19
 last_updated: 2026-12-03
 owner: ZooBeriah Systems
@@ -12,7 +12,7 @@ tags: [architecture, serverless, product]
 
 ![Estado en curso](https://img.shields.io/badge/status-in_progress-yellow)
 
-AulaTraza permite a una organización saber qué capacitación sigue vigente y qué versión del documento respalda cada decisión. El destino de producción es `aulatraza.lynxpardelle.com`. El recorrido comercial está descrito en [docs/PRODUCTO.md](../docs/PRODUCTO.md). Cada fase incorpora una porción observable del producto.
+AulaTraza permite a una organización saber qué capacitación sigue vigente y qué versión del documento respalda cada decisión. La [beta por invitación](https://aulatraza.lynxpardelle.com) está desplegada en producción. La [versión v0.1.0-beta.1](https://github.com/LynxPardelle/aulatraza/releases/tag/v0.1.0-beta.1) corresponde al commit `d415f1713f24ff0831a381c8cd33060496aefc87`. El [registro de verificación](../docs/VERIFICACION.md) identifica las pruebas por ambiente. El recorrido comercial se describe en [Producto](../docs/PRODUCTO.md).
 
 ## 1. Requirements & Constraints
 
@@ -64,9 +64,9 @@ Cada unidad tiene una Lambda y un rol propios. Se usa una tabla DynamoDB por amb
 
 | Task | Description | Completed | Date |
 | --- | --- | --- | --- |
-| TASK-005 | Añadir Cognito y una lectura protegida de cursos en `services/courses/`. Probar identidad, pertenencia y rechazo cruzado de organizaciones. | Implementado y probado en local | 2026-12-03 |
-| TASK-006 | Implementar grupos e inscripciones en `services/groups/`, con roles de coordinador, instructor y revisor. Validar que el instructor sólo accede a su grupo. | Implementado y probado en local | 2026-12-03 |
-| TASK-007 | Añadir a `web/` catálogo y lista de grupos desde esas rutas. Verificar estados vacío, sin permiso y error recuperable. | Implementado y probado en local | 2026-12-03 |
+| TASK-005 | Añadir Cognito y una lectura protegida de cursos en `services/courses/`. Probar identidad, pertenencia y rechazo cruzado de organizaciones. | Completada. PKCE y catálogo en testing y producción. Acceso entre organizaciones rechazado en testing. | 2026-12-03 |
+| TASK-006 | Implementar grupos e inscripciones en `services/groups/`, con roles de coordinador, instructor y revisor. Validar que el instructor sólo accede a su grupo. | Completada. Alta e inscripción en testing, autorías separadas de instructor y revisor y 403 para un grupo ajeno. | 2026-12-03 |
+| TASK-007 | Añadir a `web/` catálogo y lista de grupos desde esas rutas. Verificar estados vacío, sin permiso y error recuperable. | Completada. Catálogo, grupos y denegación comprobados en Chrome contra AWS. El reintento por fallo transitorio está cubierto por pruebas Angular. | 2026-12-03 |
 
 ### Implementation Phase 3
 
@@ -74,17 +74,17 @@ Cada unidad tiene una Lambda y un rol propios. Se usa una tabla DynamoDB por amb
 
 | Task | Description | Completed | Date |
 | --- | --- | --- | --- |
-| TASK-008 | Implementar staging de documentos, verificación de integridad y confirmación idempotente en `services/evidence/`. Guardar versión S3 y decisión del revisor por revisión de registro. | Implementado y probado en local | 2026-12-03 |
-| TASK-009 | Implementar reporte de vigencias y exportación paginada con acceso por grupo en `services/reports/` y `web/`. Completar AC-01 a AC-06 de producto. | Implementado y probado en local | 2026-12-03 |
-| TASK-010 | Ejercitar restauración de tabla y versiones S3 en testing, acordar la retención del piloto y comprobar que una corrección conserva la evidencia de la decisión previa. | Ensayo preparado en `tools/recover-testing.py`. Pendientes ejecución en AWS y acuerdo de retención. | — |
+| TASK-008 | Implementar staging de documentos, verificación de integridad y confirmación idempotente en `services/evidence/`. Guardar versión S3 y decisión del revisor por revisión de registro. | Completada. En testing se confirmó la subida a S3 y la descarga histórica con el SHA-256 original. La repetición de la confirmación está cubierta por pruebas de recibos. | 2026-12-03 |
+| TASK-009 | Implementar reporte de vigencias y exportación paginada con acceso por grupo en `services/reports/` y `web/`. Completar AC-01 a AC-06 de producto. | Completada. AWS devolvió el historial y el CSV del grupo con estado, participante, curso y revisión. Las pruebas locales cubren paginación, límites de vigencia y reintentos. | 2026-12-03 |
+| TASK-010 | Ejercitar restauración de tabla y versiones S3 en testing, acordar la retención del piloto y comprobar que una corrección conserva la evidencia de la decisión previa. | Parcial. Restauración PITR, versión S3 y SHA-256 verificados en testing. Pendiente acordar la retención con el comprador. | 2026-12-03 |
 
 ### Entrega del sitio y validación operativa
 
 | Task | Criterio de cierre | Estado |
 | --- | --- | --- |
-| TASK-011 | Empaquetar SSR, invocar el handler con el bundle de producción y verificar HTML de Angular. Validar plantilla, rutas CloudFront, archivos privados y JWT. | Build de producción y render verificados en local |
-| TASK-012 | Desplegar el artefacto promovido, comprobar DNS, TLS, SSR, assets, salud y acceso protegido por ambiente. | Pendiente de evidencia AWS |
-| TASK-013 | Recorrer con identidades del piloto el alta de curso, inscripción, carga, decisión y exportación. Acordar la retención con el comprador antes de usar documentos reales. | Pendiente de piloto |
+| TASK-011 | Empaquetar SSR, invocar el handler con el bundle de producción y verificar HTML de Angular. Validar plantilla, rutas CloudFront, archivos privados y JWT. | Completada. SAM empaquetó las seis Lambdas, CloudFront sirvió HTML de Angular y las rutas protegidas exigieron sesión. |
+| TASK-012 | Desplegar el artefacto promovido, comprobar DNS, TLS, SSR, assets, salud y acceso protegido por ambiente. | Completada en desarrollo, testing y producción. Bundle contrastado con CI y acceso autenticado de navegador en testing y producción. |
+| TASK-013 | Recorrer con identidades del piloto el alta de curso, inscripción, carga, decisión y exportación. Acordar la retención con el comprador antes de usar documentos reales. | Recorrido técnico completado con usuarios ficticios en testing. Pendiente realizar el piloto con una organización real después del acuerdo de retención. |
 
 ## 3. Alternatives
 
