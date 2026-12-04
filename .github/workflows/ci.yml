@@ -78,6 +78,10 @@ jobs:
         node-version: '24'
     - name: Validar rama y parámetros del ambiente
       env:
+        ENABLE_AWS_DEPLOY: ${{ vars.ENABLE_AWS_DEPLOY }}
+        ENABLE_AWS_DEPLOY_DEVELOPMENT: ${{ vars.ENABLE_AWS_DEPLOY_DEVELOPMENT }}
+        ENABLE_AWS_DEPLOY_TESTING: ${{ vars.ENABLE_AWS_DEPLOY_TESTING }}
+        ENABLE_AWS_DEPLOY_PRODUCTION: ${{ vars.ENABLE_AWS_DEPLOY_PRODUCTION }}
         AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
         AWS_REGION: ${{ vars.AWS_REGION }}
         ACM_CERTIFICATE_ARN: ${{ vars.ACM_CERTIFICATE_ARN }}
@@ -85,7 +89,7 @@ jobs:
         SAM_ARTIFACT_BUCKET: ${{ vars.SAM_ARTIFACT_BUCKET }}
         CLOUDFORMATION_ROLE_ARN: ${{ vars.CLOUDFORMATION_ROLE_ARN }}
       run: |
-        node tools/check-config.mjs "$GITHUB_REF_NAME"
+        node tools/check-config.mjs "$GITHUB_REF_NAME" --require-enabled
         test -n "$AWS_DEPLOY_ROLE_ARN" && test -n "$AWS_REGION"
         test -n "$ACM_CERTIFICATE_ARN" && test -n "$HOSTED_ZONE_ID"
         test -n "$SAM_ARTIFACT_BUCKET" && test -n "$CLOUDFORMATION_ROLE_ARN"

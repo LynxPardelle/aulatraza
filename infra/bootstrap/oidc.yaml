@@ -1,0 +1,103 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: AulaTraza - bounded code delivery to an existing application stack.
+Parameters:
+  Stage:
+    Type: String
+    AllowedValues: [development, testing, production]
+  GitHubSubjectPrefix:
+    Type: String
+    AllowedPattern: 'repo:LynxPardelle(@[0-9]+)?/aulatraza(@[0-9]+)?'
+    Description: Exact verified GitHub OIDC repo prefix, with immutable IDs when applicable.
+  ApplicationStackId:
+    Type: String
+    AllowedPattern: 'arn:aws:cloudformation:[a-z0-9-]+:[0-9]{12}:stack/aulatraza-(development|testing|production)/[a-fA-F0-9-]+'
+  FunctionArns:
+    Type: CommaDelimitedList
+    AllowedPattern: 'arn:aws:lambda:[a-z0-9-]+:[0-9]{12}:function:[a-zA-Z0-9_-]+'
+    Description: Physical ARNs of the six application Lambdas, from the selected stack.
+  ArtifactBucket:
+    Type: String
+    AllowedPattern: '[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]'
+  AssetBucket:
+    Type: String
+    AllowedPattern: '[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]'
+Resources:
+  ExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: cloudformation.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ExistingFunctionCode
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [lambda:GetFunction, lambda:GetFunctionConfiguration, lambda:GetRuntimeManagementConfig, lambda:ListTags, lambda:UpdateFunctionCode, lambda:UpdateFunctionConfiguration]
+                Resource: !Ref FunctionArns
+              - Effect: Allow
+                Action: [s3:GetObject, s3:GetObjectVersion]
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${ArtifactBucket}/releases/${Stage}/*'
+  GitHubRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com'
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                'token.actions.githubusercontent.com:aud': sts.amazonaws.com
+                'token.actions.githubusercontent.com:sub': !Sub '${GitHubSubjectPrefix}:environment:${Stage}'
+      Policies:
+        - PolicyName: OneStackAndTwoBuckets
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: InspectApplication
+                Effect: Allow
+                Action: [cloudformation:DescribeStacks, cloudformation:DescribeStackEvents, cloudformation:DescribeStackResources, cloudformation:ListStackResources, cloudformation:GetTemplateSummary, cloudformation:GetTemplate, cloudformation:DescribeChangeSet]
+                Resource: !Ref ApplicationStackId
+              - Sid: PrepareOnlyWithBoundedExecutionRole
+                Effect: Allow
+                Action: cloudformation:CreateChangeSet
+                Resource: !Ref ApplicationStackId
+                Condition:
+                  ArnEquals: { 'cloudformation:RoleArn': !GetAtt ExecutionRole.Arn }
+                  StringLike: { 'cloudformation:ChangeSetName': 'samcli-deploy*' }
+              - Sid: AllowSamTransform
+                Effect: Allow
+                Action: cloudformation:CreateChangeSet
+                Resource: !Sub 'arn:${AWS::Partition}:cloudformation:${AWS::Region}:aws:transform/Serverless-2016-10-31'
+              - Sid: ApplySamChangeSet
+                Effect: Allow
+                Action: [cloudformation:ExecuteChangeSet, cloudformation:DeleteChangeSet]
+                Resource: !Ref ApplicationStackId
+                Condition:
+                  StringLike: { 'cloudformation:ChangeSetName': 'samcli-deploy*' }
+              - Sid: PassOnlyToCloudFormation
+                Effect: Allow
+                Action: iam:PassRole
+                Resource: !GetAtt ExecutionRole.Arn
+                Condition:
+                  StringEquals: { 'iam:PassedToService': cloudformation.amazonaws.com }
+              - Sid: LocateBuckets
+                Effect: Allow
+                Action: [s3:GetBucketLocation, s3:ListBucket]
+                Resource: [!Sub 'arn:${AWS::Partition}:s3:::${ArtifactBucket}', !Sub 'arn:${AWS::Partition}:s3:::${AssetBucket}']
+              - Sid: UploadArtifactsAndBrowserAssets
+                Effect: Allow
+                Action: [s3:GetObject, s3:GetObjectVersion, s3:PutObject, s3:AbortMultipartUpload]
+                Resource: [!Sub 'arn:${AWS::Partition}:s3:::${ArtifactBucket}/releases/${Stage}/*', !Sub 'arn:${AWS::Partition}:s3:::${AssetBucket}/*']
+Outputs:
+  DeployRoleArn:
+    Value: !GetAtt GitHubRole.Arn
+  CloudFormationRoleArn:
+    Value: !GetAtt ExecutionRole.Arn

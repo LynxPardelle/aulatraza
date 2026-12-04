@@ -2,8 +2,9 @@
 
 ## Incremento del 3 de diciembre de 2026
 
-- Node 24: 20 pruebas de dominio, salud, configuración, autorización por organización y grupo, recibos, historial y adaptadores de almacenamiento. La demo recorre por HTTP el alta de curso, inscripción, carga de PDF, revisión, vigencia en el límite y descarga exacta.
+- Node 24: pruebas de dominio, salud, configuración, autorización por organización y grupo, recibos, historial y adaptadores de almacenamiento. La demo recorre por HTTP el alta de curso, inscripción, carga de PDF, revisión, vigencia en el límite y descarga exacta.
 - Angular: 11 pruebas de los estados de la consola, acceso PKCE, reporte y CSV. La compilación produce bundles de servidor y navegador. El adaptador Lambda invoca el bundle de producción y comprueba HTML generado en servidor.
+- En Chrome se operó la demo con el proxy de Angular: alta de curso con vigencia de 90 días, grupo, inscripción, carga y aprobación de un PDF ficticio, consulta de dos revisiones, descarga de la histórica, CSV y cierre de sesión. A 375 px no se observó desbordamiento horizontal. Esta ejecución usó almacenamiento en memoria.
 - Infraestructura: la plantilla SAM define SSR en Lambda, Cognito, microservicios, CloudFront, S3 privado, tabla con PITR y nombres públicos por ambiente. cfn-lint pasó en us-east-1. SAM CLI 1.173.0 construyó las seis Lambdas. Se invocó el paquete SSR construido y se comprobó que los cuatro handlers de negocio empaquetados rechazan peticiones sin identidad.
 - El repositorio conserva su ID de GitHub al adoptar el nombre `LynxPardelle/aulatraza`. Las ejecuciones de CI, despliegue, DNS/TLS, acceso de usuario y restauración en AWS se acreditan por ejecución y ambiente. Las pruebas locales usan datos ficticios.
 
