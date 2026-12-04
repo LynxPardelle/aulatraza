@@ -15,12 +15,19 @@ Parameters:
     Type: CommaDelimitedList
     AllowedPattern: 'arn:aws:lambda:[a-z0-9-]+:[0-9]{12}:function:[a-zA-Z0-9_-]+'
     Description: Physical ARNs of the six application Lambdas, from the selected stack.
+  RuntimeRoleArns:
+    Type: CommaDelimitedList
+    AllowedPattern: 'arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+'
+    Description: Execution roles referenced by the application's six Lambda functions.
   ArtifactBucket:
     Type: String
     AllowedPattern: '[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]'
   AssetBucket:
     Type: String
     AllowedPattern: '[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]'
+  SiteZoneId:
+    Type: String
+    AllowedPattern: 'Z[A-Z0-9]+'
 Resources:
   ExecutionRole:
     Type: AWS::IAM::Role
@@ -40,6 +47,14 @@ Resources:
                 Effect: Allow
                 Action: cloudformation:CreateChangeSet
                 Resource: !Sub 'arn:${AWS::Partition}:cloudformation:${AWS::Region}:aws:transform/Serverless-2016-10-31'
+              - Sid: ValidateHostedZoneParameter
+                Effect: Allow
+                Action: route53:GetHostedZone
+                Resource: !Sub 'arn:${AWS::Partition}:route53:::hostedzone/${SiteZoneId}'
+              - Sid: ResolveRuntimeRoleArns
+                Effect: Allow
+                Action: iam:GetRole
+                Resource: !Ref RuntimeRoleArns
               - Effect: Allow
                 Action:
                   - lambda:GetFunction
