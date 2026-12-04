@@ -24,7 +24,7 @@
   "checkIntegrationId": 15368,
   "bypassActors": [],
   "requiredApprovals": 0,
-  "deployEnabled": false,
+  "deployEnabled": true,
   "actionsPolicies": [
     {
       "id": 16288,
