@@ -12,7 +12,9 @@ El control de origen usa pull_request_target de metadatos exclusivamente, sin ch
 
 Se conserva el modelo de cero aprobaciones obligatorias de la primera ronda para que un propietario individual pueda promover. Estas reglas exigen PR, origen y pruebas; no acreditan revisión humana independiente. El administrador puede modificar las reglas. development admite integración directa y PR desde feature.
 
-## Conexión AWS pendiente
+## Conexión a AWS
+
+El 3 de diciembre de 2026 quedaron habilitados el interruptor global y los tres carriles. Cada ambiente usa dos roles propios para entregar cambios con OIDC. Las ejecuciones de cada despliegue quedaron registradas en [GitHub Actions](https://github.com/LynxPardelle/aulatraza/actions/workflows/ci.yml).
 
 El deploy está desactivado por defecto: se habilita por ambiente una vez configurado y probado, con ENABLE_AWS_DEPLOY=true y el interruptor del carril correspondiente documentado en [infra/README.md](../infra/README.md). AWS_DEPLOY_ROLE_ARN y AWS_REGION son variables de cada GitHub Environment; no se almacenan claves AWS de larga duración. El rol debe aceptar la audiencia `sts.amazonaws.com` y la identidad exacta del GitHub Environment. El 3 de diciembre GitHub informó el prefijo inmutable `repo:LynxPardelle@74871143/aulatraza@1464552656`, al que se añade `:environment:<ambiente>`. El [bootstrap OIDC](../infra/bootstrap/README.md) vuelve a consultar el valor efectivo antes de generar los parámetros y limita el rol a ese stack y sus recursos.
 

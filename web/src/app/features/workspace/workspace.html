@@ -6,7 +6,11 @@
 </header>
 <main>
   @if (session.state() === 'active') {
-    @if(session.demo()){<p class="notice">Demo local. Utiliza únicamente datos ficticios.</p>}
+    @if (session.demo()) {
+      <p class="notice">Demo local. Utiliza únicamente datos ficticios.</p>
+    } @else {
+      <p class="notice">Beta por invitación. Utiliza participantes y documentos ficticios durante la evaluación.</p>
+    }
     <app-training />
   } @else {
     <div class="welcome">
@@ -15,6 +19,9 @@
         Consulta los cursos de tu organización, revisa las evidencias de cada participante y
         verifica su vigencia.
       </p>
+      @if (!session.demo()) {
+        <p>Beta por invitación. Para entrar necesitas tu cuenta y el identificador de organización que te entregó el coordinador.</p>
+      }
       @switch (session.state()) {
         @case ('guest') {
           @if(session.demo()){
