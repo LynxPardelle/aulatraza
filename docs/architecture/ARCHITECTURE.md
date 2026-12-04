@@ -1,60 +1,61 @@
-# Arquitectura de Capacitación y Evidencias
+# Arquitectura de AulaTraza
 
-## Contexto y frontera
-
-El producto administra evidencia de formación interna por organización. La consola Angular 22.3 y NgRx SignalStore 22.0.1 usa una API HTTP. La porción actual implementa la salud del proceso y una regla de vigencia ejecutable en Node.js. El entorno AWS reservado por SAM contiene un HTTP API, una Lambda, una tabla DynamoDB y un bucket S3.
-
-La plantilla crea exclusivamente la ruta pública `GET /api/health`. La Lambda recibe `STAGE` y `PRODUCT_SLUG` y su rol puede escribir en su grupo de logs. La tabla y el bucket carecen de un handler de negocio en esta fase. Cognito y los autorizadores se incorporarán junto con las rutas protegidas.
+AulaTraza sirve Angular 22 con renderizado en Lambda y organiza la API en microservicios de cursos, grupos, evidencias y reportes. Cada servicio tiene sus propias rutas, función, rol y logs. Se despliegan juntos en un stack por ambiente. La tabla compartida permite verificar una membresía y confirmar una decisión en una sola transacción. Esta dependencia de esquema y la entrega coordinada deben tenerse en cuenta al modificar un servicio.
 
 ```mermaid
 flowchart LR
-    P["Coordinador e instructor"] --> W["Angular 22 + SignalStore"]
-    W -->|Disponible en la base| H["HTTP API GET /api/health"]
-    H --> L["Lambda Node.js 24"]
-    W -.->|Siguiente fase OIDC| C["Cognito"]
-    W -.->|Siguiente fase API protegida| A["Cursos, grupos y evidencias"]
-    A -.-> D["DynamoDB de capacitación por organización"]
-    A -.-> S["S3 privado con versiones"]
-    L --> O["Logs con retención de 14 días"]
+    U[Coordinación, instrucción y revisión] --> CF[CloudFront y dominio TLS]
+    CF -->|HTML| SSR[Lambda Angular SSR]
+    CF -->|JS y CSS| Assets[S3 privado de assets]
+    CF -->|/api/*| API[API Gateway HTTP]
+    U -->|Código con PKCE| C[Cognito]
+    C -. JWT .-> API
+    API --> H[Lambda Salud]
+    API --> Cursos[Lambda Cursos]
+    API --> Grupos[Lambda Grupos]
+    API --> E[Lambda Evidencias]
+    API --> R[Lambda Reportes]
+    Cursos --> D[(DynamoDB del ambiente)]
+    Grupos --> D
+    R --> D
+    E --> D
+    E --> S[(S3 privado versionado)]
+    U -. URL firmada de corta duración .-> S
 ```
 
-[Fuente del diagrama](./diagram.mmd)
+La portada y las rutas de Angular llegan a la Lambda SSR por una Function URL protegida con IAM y OAC. S3 sirve los bundles con un segundo OAC. El HTML, la configuración OAuth del ambiente y la API se sirven sin caché compartida. La plantilla asigna la distribución al host correspondiente de `lynxpardelle.com` mediante registros A y AAAA en Route 53 y un certificado de ACM en us-east-1.
 
-## Datos, pertenencia y documentos
+## Autoridad sobre cada operación
 
-| Entidad | Partición propuesta | Ordenamiento propuesto | Propietario |
-| --- | --- | --- | --- |
-| Miembro | `ORG#org` | `MEMBER#sub` | Organización y rol verificados. |
-| Revisión de curso | `ORG#org#COURSE#course` | `REV#revision` | Curso con política de vigencia inmutable. |
-| Grupo | `ORG#org` | `GROUP#group` | Coordinador e instructores asignados. |
-| Inscripción | `ORG#org#GROUP#group` | `PERSON#person` | Pertenencia al grupo. |
-| Evidencia | `ORG#org#PERSON#person` | `COURSE#course#REV#revision#EVIDENCE#id` | Realización y decisiones versionadas. |
-| Recibo | `ORG#org` | `IDEMP#actor#operation#digestKey` | Resultado de un comando repetido. |
+| Servicio | Qué lee y escribe |
+| --- | --- |
+| Salud | Responde a `GET /api/health` y escribe logs de operación. |
+| Cursos | Consulta membresías y mantiene el catálogo actual y cada revisión con su regla de vigencia. |
+| Grupos | Mantiene el grupo, su directorio de asignación y sus inscripciones. |
+| Evidencias | Emite permisos de carga y descarga, comprueba el PDF, confirma la realización y conserva decisiones y recibos. |
+| Reportes | Consulta por grupo y calcula vigencias sin acceso directo al bucket de evidencias. |
 
-Los identificadores de organización de la URL se verifican frente al `sub` de Cognito y la membresía actual. El acceso a un participante depende además del grupo y del rol. Los datos de persona se reducen al identificador interno y al nombre necesario para el reporte. La aplicación aplica paginación y consulta por claves.
+API Gateway comprueba la firma, emisor, audiencia y alcance del token de acceso de Cognito. El servicio obtiene el `sub` del autorizador, consulta la membresía activa en la organización de la URL y verifica la asignación al grupo. Las operaciones de escritura vuelven a comprobar estas condiciones dentro de la transacción. La administración del piloto vincula las identidades del pool a su organización mediante IAM.
 
-Un archivo entra en `staging/` con límite de tamaño, extensiones y URL firmada breve después de autorizar a la persona. Antes de registrar evidencia, el servidor comprueba tipo, tamaño e integridad de la versión del objeto. Copia esa versión a `evidence/org/.../` y guarda ID de versión, hash y tamaño en la tabla. Una lectura privada se autoriza en cada solicitud. El nombre original y el contenido del documento quedan fuera de los logs.
+## Datos e historial
 
-## Regla implementada y transacciones futuras
+| Registro | Partición | Orden |
+| --- | --- | --- |
+| Membresía / curso actual / grupo | `ORG#org` | `MEMBER#sub`, `COURSE#id`, `GROUP#id` |
+| Revisión de curso | `ORG#org#COURSE#id` | `REV#n` |
+| Grupo asignado a un usuario | `ORG#org#ASSIGNED#rol#sub` | `GROUP#id` |
+| Participante / evidencia actual / autorización de carga | `ORG#org#GROUP#grupo` | `PERSON#id`, `EVIDENCE#id`, `UPLOAD#id` |
+| Historial de una evidencia | `ORG#org#GROUP#grupo#EVIDENCE#id` | `REV#n` con relleno para ordenar |
+| Recibo idempotente | `ORG#org` | Operación, actor y huella de la clave |
 
-`services/domain/course-evidence.mjs` recibe una revisión de curso con `id`, `revision` y `validityDays`, una realización con el curso y revisión correspondientes, fecha de realización y revocación explícita, y la fecha de consulta. Usa fechas civiles `YYYY-MM-DD`, validadas contra el calendario y comparadas en UTC. La fecha final se calcula sumando días de calendario a la realización. El día final es vigente. `validityDays: null` conserva la realización sin vencimiento.
+El navegador carga un PDF en `staging/` mediante un formulario firmado. El servicio lee la versión exacta, comprueba su tamaño, tipo, estructura básica y SHA-256 y copia el archivo a `evidence/`. La transacción guarda la versión, la decisión y el recibo. Las claves de archivo son deterministas para permitir reintentar después de un fallo entre S3 y DynamoDB. Un fallo permanente en ese punto puede dejar un archivo sin referencia. Antes de purgar documentos debe comprobarse el historial completo.
 
-El evaluador devuelve `missing`, `wrong-course`, `wrong-revision`, `revoked`, `pending`, `current` o `expired`. El servicio de consulta conservará por separado el estado de aceptación de la evidencia. La regla de vigencia se aplicará únicamente a realizaciones aceptadas y la respuesta del producto mostrará también ese estado. La revisión de curso conserva su política histórica, de modo que cambiar el catálogo no recalcule realizaciones anteriores con otra regla.
+Cada decisión conserva el curso, su revisión, la versión del PDF y el motivo. Una corrección abre otra revisión. La lectura de un archivo histórico requiere permiso actual sobre el grupo y expira. La regla de vigencia usa fechas civiles, incluye el último día, admite duración ilimitada y separa el estado de revisión del de vigencia. El reporte permite filtrar y paginar sin bajar archivos.
 
-Para confirmar evidencia, el comando futuro recibe una clave idempotente y la versión esperada del registro. Una transacción DynamoDB verifica pertenencia, estado anterior y digest del cuerpo y registra evidencia, decisión y recibo. La misma clave y digest devuelve la respuesta guardada. La misma clave con otro digest produce `409`. La escritura de S3 precede a esa transacción y la limpieza de objetos sin referencia respeta el plazo temporal. [Transacciones DynamoDB](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html)
+## Operación y recuperación
 
-## Infraestructura y retención
+SAM define datos separados por ambiente, cifrado, versiones de S3, PITR de DynamoDB y retención de tabla y evidencias ante eliminación del stack. Las cargas temporales expiran en siete días. Los logs de los servicios se retienen catorce días. Guardar los documentos confirmados y las copias de respaldo genera costes. La duración de conservación para el piloto debe acordarse con cada organización.
 
-DynamoDB usa `PAY_PER_REQUEST`, cifrado, recuperación a un punto en el tiempo y protección contra borrado para producción. La tabla y S3 usan `DeletionPolicy: Retain` y `UpdateReplacePolicy: Retain`. S3 está privado, cifrado, con versiones y denegación de acceso por HTTP. Se limpian cargas de `staging/` y sus versiones antiguas después de siete días, junto con cargas multipartes incompletas. La evidencia confirmada usa otro prefijo y conserva su versión referenciada.
+La promoción pasa por `development → testing → main`. Un revert sigue el mismo camino. La reversión de código requiere compatibilidad con los registros existentes. El ensayo de testing restaura a una tabla temporal y compara la decisión y el documento anteriores contra su huella.
 
-Los grupos de logs de API y Lambda vencen a los 14 días. La tabla, los respaldos y los objetos retenidos generan costes aunque se elimine el stack. Antes del piloto de datos reales se configurará una política por organización para la duración de realizaciones y evidencias, eliminación solicitada y acceso a archivos conservados. La primera pantalla de negocio informará ese plazo. La base actual usa únicamente fixtures ficticios.
-
-`infra/environments.json` enlaza `development → testing → main` con los stages `development`, `testing` y `production`. Cada ambiente tiene stack y datos separados. SAM usa `$default` como stage del HTTP API y un parámetro `Stage` validado. La región se pasa al ejecutar SAM y la identidad AWS se valida antes de una operación remota. [Runtimes Lambda](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html)
-
-## Operación por fases
-
-La base se valida localmente con tests del dominio, de salud y de Angular y con cfn-lint. El primer despliegue se verificará por su URL de salud y con recursos y permisos efectivos. El siguiente corte incorpora identidad y lectura de cursos antes de cargar documentos. El rollback de una lectura vuelve a la versión anterior del servicio. Las escrituras de evidencias tendrán compatibilidad de esquema y un ensayo de recuperación antes del piloto.
-
-Los reportes grandes o recordatorios justifican SQS con recibos idempotentes cuando exista una operación que exceda el tiempo de la API. Step Functions se evaluará al necesitar un proceso con varios pasos, espera de revisión o compensación. El sistema conserva una decisión de negocio y su evidencia aunque un aviso falle.
-
-[ADR](./adr/0001-fundacion-serverless.md) · [Producto](../PRODUCTO.md) · [Plan](../../plan/architecture-foundation-1.md)
+[Contrato HTTP](../API.md) · [Operación](../BASE-LOCAL.md) · [Plantilla y entrega](../../infra/README.md) · [Plan](../../plan/architecture-foundation-1.md)

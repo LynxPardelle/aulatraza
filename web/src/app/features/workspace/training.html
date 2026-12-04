@@ -1,0 +1,377 @@
+<h1>Capacitación</h1>
+<fieldset [disabled]="busy()" [attr.aria-busy]="busy()">
+  <form ngNativeValidate (submit)="$event.preventDefault(); openOrganization()">
+    <label
+      >Identificador de organización<input
+        [(ngModel)]="orgInput"
+        name="organization"
+        required
+        maxlength="80"
+    /></label>
+    <button>Abrir organización</button>
+  </form>
+  @if (org()) {
+    <nav class="tabs" aria-label="Secciones de capacitación">
+      @for (item of tabs; track item) {
+        <button class="quiet" [attr.aria-pressed]="tab() === item" (click)="show(item)">
+          {{ item }}
+        </button>
+      }
+    </nav>
+  }
+  @if (error()) {
+    <p role="alert" class="error">{{ error() }}</p>
+  }
+  <div role="status" aria-live="polite">
+    @if (busy()) {
+      <p>Procesando…</p>
+    } @else if (notice()) {
+      <p class="notice">{{ notice() }}</p>
+    }
+  </div>
+  @if (org()) {
+    @switch (tab()) {
+      @case ('Cursos') {
+        <section aria-labelledby="courses-title">
+          <h2 id="courses-title">Catálogo de cursos</h2>
+          <ul class="rows">
+            @for (c of courses().items; track c.id + '/' + c.revision) {
+              <li>
+                <div class="heading">
+                  <div>
+                    <strong>{{ c.title }}</strong>
+                    <div class="muted">
+                      {{ c.id }} · Revisión {{ c.revision }} ·
+                      {{ c.validityDays ? c.validityDays + ' días' : 'Sin caducidad' }}
+                    </div>
+                  </div>
+                  <button
+                    class="quiet"
+                    (click)="editCourse(c); edit.open = true; edit.scrollIntoView()"
+                  >
+                    Editar revisión
+                  </button>
+                </div>
+                @if (c.description) {
+                  <p>{{ c.description }}</p>
+                }
+              </li>
+            } @empty {
+              <li>No hay cursos registrados en esta organización.</li>
+            }
+          </ul>
+          @if (courses().nextCursor) {
+            <button class="quiet" (click)="moreCourses()">Cargar más cursos</button>
+          }
+        </section>
+        <details class="panel" #edit>
+          <summary>
+            {{ courseRevision ? 'Nueva revisión de ' + courseId : 'Registrar un curso' }}
+          </summary>
+          <form ngNativeValidate (submit)="$event.preventDefault(); saveCourse()">
+            <label
+              >Identificador<input
+                name="courseId"
+                [(ngModel)]="courseId"
+                [readOnly]="!!courseRevision"
+                required
+            /></label>
+            <label
+              >Nombre del curso<input name="courseTitle" [(ngModel)]="courseTitle" required
+            /></label>
+            <label
+              >Descripción<textarea name="description" [(ngModel)]="courseDescription"></textarea>
+            </label>
+            <label
+              >Vigencia en días (vacío para ilimitada)<input
+                name="days"
+                [(ngModel)]="validityDays"
+                type="number"
+                min="1"
+                step="1"
+            /></label>
+            <button>Guardar revisión</button>
+            @if (courseRevision) {
+              <button type="button" class="quiet" (click)="editCourse()">Crear otro curso</button>
+            }
+          </form>
+        </details>
+      }
+      @case ('Grupos') {
+        <section aria-labelledby="group-title">
+          <h2 id="group-title">Grupos de {{ org() }}</h2>
+          <ul class="rows">
+            @for (g of groups().items; track g.id) {
+              <li class="heading">
+                <span
+                  >{{ g.name }} <small>({{ g.id }})</small></span
+                >
+                <button
+                  class="quiet"
+                  [attr.aria-pressed]="group()?.id === g.id"
+                  (click)="changeGroup(g)"
+                >
+                  Abrir grupo
+                </button>
+              </li>
+            } @empty {
+              <li>No tienes grupos disponibles.</li>
+            }
+          </ul>
+          @if (groups().nextCursor) {
+            <button class="quiet" (click)="moreGroups()">Cargar más grupos</button>
+          }
+          <details>
+            <summary>Crear grupo</summary>
+            <form
+              ngNativeValidate
+              #gf
+              (submit)="
+                $event.preventDefault(); addGroup(gf, gid.value, gn.value, ins.value, rev.value)
+              "
+            >
+              <label>Identificador<input #gid required /></label
+              ><label>Nombre del grupo<input #gn required /></label>
+              <label>ID de usuario de instructores, separados por comas<input #ins /></label
+              ><label>ID de usuario de revisores, separados por comas<input #rev /></label>
+              <button>Crear grupo</button>
+            </form>
+          </details>
+        </section>
+        @if (group(); as g) {
+          <section>
+            <div class="heading">
+              <h2>Participantes de {{ g.name }}</h2>
+              <button class="quiet" (click)="show('Evidencias')">Ver evidencias</button>
+            </div>
+            <ul class="rows">
+              @for (p of people().items; track p.id) {
+                <li>
+                  {{ p.name }} <span class="muted">· {{ p.id }}</span>
+                </li>
+              } @empty {
+                <li>Aún no hay participantes inscritos.</li>
+              }
+            </ul>
+            @if (people().nextCursor) {
+              <button class="quiet" (click)="morePeople()">Cargar más participantes</button>
+            }
+            <details>
+              <summary>Inscribir participante</summary>
+              <form
+                ngNativeValidate
+                #pf
+                (submit)="$event.preventDefault(); addPerson(pf, pid.value, pn.value)"
+              >
+                <label>Identificador interno<input #pid required /></label
+                ><label>Nombre<input #pn required /></label><button>Inscribir</button>
+              </form>
+            </details>
+          </section>
+        }
+      }
+      @case ('Evidencias') {
+        @if (group(); as g) {
+          <section>
+            <h2>Evidencias de {{ g.name }}</h2>
+            <form ngNativeValidate (submit)="$event.preventDefault(); refreshReport()">
+              <label
+                >Vigencia al día<input type="date" [(ngModel)]="date" name="onDate" required
+              /></label>
+              <label
+                >Curso (opcional)<input
+                  name="filterCourse"
+                  [(ngModel)]="filterCourse"
+                  maxlength="80"
+                  placeholder="Identificador"
+              /></label>
+              <label
+                >Participante (opcional)<input
+                  name="filterPerson"
+                  [(ngModel)]="filterPerson"
+                  maxlength="80"
+                  placeholder="Identificador"
+              /></label>
+              <button>Actualizar reporte</button
+              ><button type="button" class="quiet" (click)="exportReport()">Exportar CSV</button>
+            </form>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Participante</th>
+                    <th>Curso</th>
+                    <th>Realización</th>
+                    <th>Revisión</th>
+                    <th>Vigencia</th>
+                    <th>Detalle</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (r of records().items; track r.id) {
+                    <tr>
+                      <td>{{ r.participantName || r.participantId }}</td>
+                      <td>{{ r.courseTitle || r.courseId }} · rev. {{ r.courseRevision }}</td>
+                      <td>{{ r.completedOn }}</td>
+                      <td>{{ status(r.reviewStatus) }}</td>
+                      <td>{{ status(r.validityStatus) }} {{ r.validUntil }}</td>
+                      <td><button class="quiet" (click)="selectRecord(r)">Ver</button></td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td colspan="6">Todavía no hay evidencias en este grupo.</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            @if (records().nextCursor) {
+              <button class="quiet" (click)="moreRecords()">Cargar más evidencias</button>
+            }
+          </section>
+          @if (currentRow(); as row) {
+            <section>
+              <h3>{{ row.participantName }} · {{ row.courseTitle }}</h3>
+              <p class="muted">
+                Registro {{ row.id }} · Revisión {{ row.revision }} · Versión de archivo
+                {{ row.evidenceVersion }}
+              </p>
+              @if (row.reviewReason) {
+                <p>Motivo registrado · {{ row.reviewReason }}</p>
+              }
+              <div class="actions">
+                <button class="quiet" (click)="download(row)">Abrir PDF de esta revisión</button>
+                <button
+                  class="quiet"
+                  (click)="prepareEvidence(row); upload.open = true; upload.scrollIntoView()"
+                >
+                  Reemplazar archivo
+                </button>
+              </div>
+              @if (!history()) {
+                <button class="quiet" (click)="loadHistory(row)">
+                  Ver historial de decisiones
+                </button>
+              }
+              @if (history(); as snapshots) {
+                <ul class="rows">
+                  @for (item of snapshots.items; track item.revision) {
+                    <li>
+                      <strong
+                        >Revisión {{ item.revision }} · {{ status(item.reviewStatus) }}</strong
+                      >
+                      <p>{{ item.reviewReason }}</p>
+                      <small>Versión {{ item.evidenceVersion }}</small>
+                      <button class="quiet" (click)="download(item)">
+                        Abrir PDF de revisión {{ item.revision }}
+                      </button>
+                    </li>
+                  } @empty {
+                    <li>No hay revisiones disponibles.</li>
+                  }
+                </ul>
+                @if (snapshots.nextCursor) {
+                  <button class="quiet" (click)="loadHistory(row)">Más revisiones</button>
+                }
+              }
+              <form
+                ngNativeValidate
+                (submit)="$event.preventDefault(); review(row, decision.value)"
+              >
+                <label
+                  >Decisión<select #decision required>
+                    @if (row.reviewStatus === 'pending') {
+                      <option value="accepted">Aceptar</option>
+                      <option value="rejected">Rechazar</option>
+                    }
+                    @if (row.reviewStatus === 'accepted') {
+                      <option value="revoked">Revocar</option>
+                    }
+                  </select></label
+                >
+                <label>Motivo<input [(ngModel)]="reviewReason" name="reason" required /></label
+                ><button [disabled]="!decision.value">Registrar decisión</button>
+              </form>
+            </section>
+          }
+          <details #upload class="panel">
+            <summary>
+              {{
+                replacing() ? 'Reemplazar evidencia ' + replacing() : 'Registrar realización y PDF'
+              }}
+            </summary>
+            <form ngNativeValidate #ef (submit)="$event.preventDefault(); submitEvidence(ef)">
+              <label
+                >Participante<select
+                  [(ngModel)]="personId"
+                  name="person"
+                  [disabled]="!!replacing()"
+                  required
+                >
+                  <option value="">Selecciona participante</option>
+                  @if (replacing()) {
+                    <option [value]="personId">{{ personId }}</option>
+                  }
+                  @for (p of people().items; track p.id) {
+                    <option [value]="p.id">{{ p.name }}</option>
+                  }
+                </select></label
+              >
+              <label
+                >Curso y revisión<select
+                  [(ngModel)]="selectedCourse"
+                  name="course"
+                  [disabled]="!!replacing()"
+                  required
+                >
+                  <option value="">Selecciona curso</option>
+                  @if (replacing()) {
+                    <option [value]="selectedCourse">{{ selectedCourse }}</option>
+                  }
+                  @for (c of courses().items; track c.id + '/' + c.revision) {
+                    <option [value]="c.id + '/' + c.revision">
+                      {{ c.title }} · rev. {{ c.revision }}
+                    </option>
+                  }
+                </select></label
+              >
+              <label
+                >Fecha de realización<input
+                  type="date"
+                  name="completed"
+                  [(ngModel)]="completion"
+                  required
+              /></label>
+              <label
+                >Evidencia PDF (hasta 5 MiB)<input
+                  #pdf
+                  type="file"
+                  accept="application/pdf"
+                  (change)="selectedFile = pdf.files?.[0] ?? null"
+                  required
+              /></label>
+              <button>Confirmar evidencia</button>
+              @if (replacing()) {
+                <button type="button" class="quiet" (click)="ef.reset(); prepareEvidence()">
+                  Cancelar reemplazo
+                </button>
+              }
+            </form>
+            @if (people().nextCursor) {
+              <button class="quiet" (click)="morePeople()">Cargar más participantes</button>
+            }
+            @if (courses().nextCursor) {
+              <button class="quiet" (click)="moreCourses()">Cargar más cursos</button>
+            }
+          </details>
+        } @else {
+          <section>
+            <h2>Evidencias</h2>
+            <p>Selecciona un grupo para consultar sus participantes y vigencias.</p>
+            <button class="quiet" (click)="show('Grupos')">Seleccionar grupo</button>
+          </section>
+        }
+      }
+    }
+  }
+</fieldset>

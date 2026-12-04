@@ -1,18 +1,18 @@
 ---
-goal: Establecer la base serverless y el plan de Capacitación y Evidencias
-version: '1.0'
+goal: Establecer la base serverless y el plan de AulaTraza
+version: '2.0'
 date_created: 2026-11-19
-last_updated: 2026-11-19
+last_updated: 2026-12-03
 owner: ZooBeriah Systems
 status: 'In progress'
 tags: [architecture, serverless, product]
 ---
 
-# Introduction
+# Plan de arquitectura y entrega de AulaTraza
 
 ![Estado en curso](https://img.shields.io/badge/status-in_progress-yellow)
 
-La base local ofrece salud, consola y una regla de dominio verificable. El recorrido comercial está descrito en [docs/PRODUCTO.md](../docs/PRODUCTO.md). Cada fase incorpora una porción observable del producto.
+AulaTraza permite a una organización saber qué capacitación sigue vigente y qué versión del documento respalda cada decisión. El destino de producción es `aulatraza.lynxpardelle.com`. El recorrido comercial está descrito en [docs/PRODUCTO.md](../docs/PRODUCTO.md). Cada fase incorpora una porción observable del producto.
 
 ## 1. Requirements & Constraints
 
@@ -23,6 +23,27 @@ La base local ofrece salud, consola y una regla de dominio verificable. El recor
 - **CON-002** Mantener cuenta, ARN y secretos fuera de los archivos de ambientes.
 - **PAT-001** Persistir mutaciones con control de versión y recibo idempotente.
 - **REQ-003** Identificar retención, restauración y costes de los recursos conservados.
+
+## Arquitectura cloud que entrega este plan
+
+CloudFront recibe las solicitudes HTTPS. Una Lambda privada para CloudFront renderiza Angular en el servidor e hidrata la aplicación en el navegador. Los bundles públicos salen de un bucket S3 privado con OAC. El comportamiento `/api/*` conserva el token de acceso y enruta a API Gateway. Cognito autentica al usuario y cada servicio autoriza la operación con la membresía vigente y el grupo solicitado.
+
+| Unidad de ejecución | Responsabilidad y datos |
+| --- | --- |
+| Frontend Angular SSR | HTML, hidratación y configuración pública de Cognito por ambiente. |
+| Salud | Estado del proceso y ambiente, accesible sin sesión. |
+| Cursos | Catálogo y revisiones inmutables con su política de vigencia. |
+| Grupos | Grupos, asignación de instructores y revisores e inscripciones. |
+| Evidencias | Cargas privadas, fijación de versión e integridad, recibos y decisiones de revisión. |
+| Reportes | Consulta paginada por grupo y cálculo de vigencia sobre la revisión aceptada. |
+
+Cada unidad tiene una Lambda y un rol propios. Se usa una tabla DynamoDB por ambiente para poder verificar membresía y estado dentro de la misma transacción. El bucket de evidencias está separado del de archivos web. El primer incremento se publica como un stack SAM por ambiente. La arquitectura detallada documenta los límites de esta separación y cómo verificarla.
+
+| Rama | Ambiente | Host |
+| --- | --- | --- |
+| `development` | Desarrollo | `aulatraza-dev.lynxpardelle.com` |
+| `testing` | Pruebas | `aulatraza-test.lynxpardelle.com` |
+| `main` | Producción | `aulatraza.lynxpardelle.com` |
 
 ## 2. Implementation Steps
 
@@ -43,9 +64,9 @@ La base local ofrece salud, consola y una regla de dominio verificable. El recor
 
 | Task | Description | Completed | Date |
 | --- | --- | --- | --- |
-| TASK-005 | Añadir Cognito y una lectura protegida de cursos en `services/courses/`. Probar identidad, pertenencia y rechazo cruzado de organizaciones. | Pendiente | — |
-| TASK-006 | Implementar grupos e inscripciones en `services/groups/`, con roles de coordinador, instructor y revisor. Validar que el instructor sólo accede a su grupo. | Pendiente | — |
-| TASK-007 | Añadir a `web/` catálogo y lista de grupos desde esas rutas. Verificar estados vacío, sin permiso y error recuperable. | Pendiente | — |
+| TASK-005 | Añadir Cognito y una lectura protegida de cursos en `services/courses/`. Probar identidad, pertenencia y rechazo cruzado de organizaciones. | Implementado y probado en local | 2026-12-03 |
+| TASK-006 | Implementar grupos e inscripciones en `services/groups/`, con roles de coordinador, instructor y revisor. Validar que el instructor sólo accede a su grupo. | Implementado y probado en local | 2026-12-03 |
+| TASK-007 | Añadir a `web/` catálogo y lista de grupos desde esas rutas. Verificar estados vacío, sin permiso y error recuperable. | Implementado y probado en local | 2026-12-03 |
 
 ### Implementation Phase 3
 
@@ -53,9 +74,17 @@ La base local ofrece salud, consola y una regla de dominio verificable. El recor
 
 | Task | Description | Completed | Date |
 | --- | --- | --- | --- |
-| TASK-008 | Implementar staging de documentos, verificación de integridad y confirmación idempotente en `services/evidence/`. Guardar versión S3 y decisión del revisor por revisión de registro. | Pendiente | — |
-| TASK-009 | Implementar reporte de vigencias y exportación paginada con acceso por grupo en `services/reports/` y `web/`. Completar AC-01 a AC-06 de producto. | Pendiente | — |
-| TASK-010 | Ejercitar restauración de tabla y versiones S3 en testing, acordar la retención del piloto y comprobar que una corrección conserva la evidencia de la decisión previa. | Pendiente | — |
+| TASK-008 | Implementar staging de documentos, verificación de integridad y confirmación idempotente en `services/evidence/`. Guardar versión S3 y decisión del revisor por revisión de registro. | Implementado y probado en local | 2026-12-03 |
+| TASK-009 | Implementar reporte de vigencias y exportación paginada con acceso por grupo en `services/reports/` y `web/`. Completar AC-01 a AC-06 de producto. | Implementado y probado en local | 2026-12-03 |
+| TASK-010 | Ejercitar restauración de tabla y versiones S3 en testing, acordar la retención del piloto y comprobar que una corrección conserva la evidencia de la decisión previa. | Ensayo preparado en `tools/recover-testing.py`. Pendientes ejecución en AWS y acuerdo de retención. | — |
+
+### Entrega del sitio y validación operativa
+
+| Task | Criterio de cierre | Estado |
+| --- | --- | --- |
+| TASK-011 | Empaquetar SSR, invocar el handler con el bundle de producción y verificar HTML de Angular. Validar plantilla, rutas CloudFront, archivos privados y JWT. | Build de producción y render verificados en local |
+| TASK-012 | Desplegar el artefacto promovido, comprobar DNS, TLS, SSR, assets, salud y acceso protegido por ambiente. | Pendiente de evidencia AWS |
+| TASK-013 | Recorrer con identidades del piloto el alta de curso, inscripción, carga, decisión y exportación. Acordar la retención con el comprador antes de usar documentos reales. | Pendiente de piloto |
 
 ## 3. Alternatives
 

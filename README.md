@@ -1,50 +1,40 @@
-# Capacitación y Evidencias
+# AulaTraza
 
-Registro de cursos, grupos, evidencia y vigencias para capacitación interna por organización.
+AulaTraza permite a un coordinador comprobar qué capacitación sigue vigente y abrir el PDF exacto que respaldó la decisión de un revisor. Cada expediente conserva el curso, su revisión, el grupo, el participante y el historial de evidencias. La consola incluye carga de PDF, revisión, filtros y exportación CSV.
 
-- [Producto y criterios de aceptación](docs/PRODUCTO.md)
-- [Arquitectura y datos](docs/architecture/ARCHITECTURE.md)
-- [Decisión de arquitectura](docs/architecture/adr/0001-fundacion-serverless.md)
-- [Plan por fases](plan/architecture-foundation-1.md)
-- [Plantilla SAM](infra/template.yaml)
-- [Ambientes](infra/environments.json)
+**Dominio configurado para producción** · `aulatraza.lynxpardelle.com`
 
-La base contiene una consola Angular 22.3 con NgRx SignalStore, un handler Node.js 24 para `GET /api/health`, reglas de dominio con pruebas y recursos AWS aislados. El plan identifica los flujos de negocio de las siguientes fases.
+## Probar con datos ficticios
 
-## Comprobación local
-
-En dos terminales se inicia la API local en el puerto 4201 y la consola en el 4200.
+Requiere Node 24.15 o posterior dentro de la línea 24. Desde la raíz:
 
 ```sh
-npm run dev:api
-```
-
-```sh
-npm run dev:web
-```
-
-Desde la raíz se ejecutan las pruebas puras del dominio.
-
-```sh
-node --test services/domain/*.test.mjs
-```
-
-La consola tiene su propio paquete y lockfile.
-
-```sh
+npm --prefix services ci
 npm --prefix web ci
-npm --prefix web run build
-npm --prefix web test -- --watch=false
+npm run dev:demo
 ```
 
-La plantilla se comprueba con cfn-lint. SAM CLI usa `infra/samconfig.toml` y cada ambiente declara un parámetro `Stage`. La región e identidad AWS se seleccionan en el entorno de ejecución.
+En otra terminal ejecuta `npm run dev:web`, abre http://localhost:4200 y selecciona **Abrir demo local**. La organización de prueba es `demo`. Crea un curso y un grupo, inscribe una persona ficticia y adjunta un PDF ficticio. El reporte del grupo permite revisar el archivo por versión, aceptar la evidencia y exportar las vigencias. Reiniciar la API borra la demo.
+
+## Arquitectura y entrega
+
+Angular se renderiza en una Lambda detrás de CloudFront. S3 privado sirve los assets. API Gateway y Cognito dan acceso a cuatro microservicios Lambda de cursos, grupos, evidencias y reportes. DynamoDB guarda membresías, expedientes y recibos. Un bucket privado distinto conserva las versiones de evidencia. Cada ambiente tiene un stack SAM propio.
 
 ```sh
+npm test
+npm run check:config
+npm run test:web
+npm run package:web
 cfn-lint -r us-east-1 -t infra/template.yaml
+sam build --template-file infra/template.yaml
+node tools/package-frontend.mjs .aws-sam/build/FrontendFunction
 ```
 
-Los recursos DynamoDB y S3 conservan sus datos al borrar el stack. La retención y PITR generan costes mientras permanezcan esos recursos. Las políticas de conservación del producto se detallan en la arquitectura.
-
-## Base compartida y operación local
-
-Ver [base local](docs/BASE-LOCAL.md) y [promoción](docs/promocion.md). Instalar con npm --prefix web ci; validar con npm test, npm run check:config, npm run test:web y npm run build:web. Para el recorrido local abrir dos terminales: npm run dev:api y npm run dev:web. Los resultados de preparación quedarán en [verificación](docs/VERIFICACION.md).
+| Para consultar | Documento |
+| --- | --- |
+| Alcance y aceptación | [Producto](docs/PRODUCTO.md) |
+| Servicios, datos y autorización | [Arquitectura](docs/architecture/ARCHITECTURE.md) y [contrato HTTP](docs/API.md) |
+| Estado por tarea | [Plan](plan/architecture-foundation-1.md) |
+| Demo, membresías y recuperación | [Operación](docs/BASE-LOCAL.md) |
+| Entrega con GitHub y AWS | [Promoción](docs/promocion.md) y [preparación de infraestructura](infra/README.md) |
+| Pruebas y verificaciones | [Registro](docs/VERIFICACION.md) |

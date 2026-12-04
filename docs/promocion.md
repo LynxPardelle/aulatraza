@@ -2,9 +2,9 @@
 
 | Ambiente GitHub | Rama exacta | Stack |
 | --- | --- | --- |
-| development | development | capacitacion-y-evidencias-development |
-| testing | testing | capacitacion-y-evidencias-testing |
-| production | main | capacitacion-y-evidencias-production |
+| development | development | aulatraza-development |
+| testing | testing | aulatraza-testing |
+| production | main | aulatraza-production |
 
 El cambio entra en development. Se promueve por PR development → testing → main usando merge commits. Testing y main requieren zoo/ci y zoo/promotion/testing o zoo/promotion/production. Los tres carriles bloquean borrado y force push; no hay bypass configurado.
 
@@ -14,9 +14,9 @@ Se conserva el modelo de cero aprobaciones obligatorias de la primera ronda para
 
 ## Conexión AWS pendiente
 
-El deploy está desactivado por defecto: sólo se habilita con ENABLE_AWS_DEPLOY=true como variable de repositorio después de configurar y probar los ambientes. AWS_DEPLOY_ROLE_ARN y AWS_REGION son variables de cada GitHub Environment; no se almacenan claves AWS de larga duración. El rol debe aceptar OIDC aud=sts.amazonaws.com y sub=repo:LynxPardelle/capacitacion-y-evidencias:environment:<ambiente>, limitado a su stack y recursos.
+El deploy está desactivado por defecto: se habilita por ambiente una vez configurado y probado, con ENABLE_AWS_DEPLOY=true y el interruptor del carril correspondiente documentado en [infra/README.md](../infra/README.md). AWS_DEPLOY_ROLE_ARN y AWS_REGION son variables de cada GitHub Environment; no se almacenan claves AWS de larga duración. El rol debe aceptar OIDC aud=sts.amazonaws.com y sub=repo:LynxPardelle/aulatraza:environment:<ambiente>, limitado a su stack y recursos.
 
-El job de despliegue depende de CI, comprueba la rama y sólo despliega el backend. Comprueba el output HealthUrl y el ambiente devuelto. El artefacto Angular se guarda en Actions; su alojamiento web se completa en la siguiente fase. No se han provisionado cuentas, roles, dominios ni certificados.
+El job de despliegue depende de CI y publica las Lambdas de negocio, el paquete Angular SSR verificado y los archivos de navegador en S3. Comprueba la portada, un bundle, la configuración pública, la salud y el rechazo de una consulta sin sesión. Cada ambiente necesita también ACM_CERTIFICATE_ARN, HOSTED_ZONE_ID, SAM_ARTIFACT_BUCKET y CLOUDFORMATION_ROLE_ARN. La plantilla y los nombres públicos se describen en [infra/README.md](../infra/README.md).
 
 ## Verificación y reversión
 

@@ -1,7 +1,7 @@
-# ADR 0001 — Base serverless de Capacitación y Evidencias
+# ADR 0001 — Base serverless de AulaTraza
 
 - **Fecha** 2026-11-19
-- **Estado** aceptado para la base local
+- **Estado** decisión histórica de la base local de noviembre. La topología vigente figura en [Arquitectura](../ARCHITECTURE.md).
 - **Decisión** dominio puro y recursos separados por producto y ambiente
 
 La formación recurrente requiere relacionar participantes, revisiones de cursos, realizaciones y adjuntos privados. Las reglas de fecha deben poder probarse sin depender de servicios externos.

@@ -1,0 +1,55 @@
+<header class="mast">
+  <span class="wordmark"><span class="mark" aria-hidden="true">a</span>AulaTraza</span>
+  @if (session.state() === 'active') {
+    <button class="quiet" (click)="session.logout()">Cerrar sesión</button>
+  }
+</header>
+<main>
+  @if (session.state() === 'active') {
+    @if(session.demo()){<p class="notice">Demo local. Utiliza únicamente datos ficticios.</p>}
+    <app-training />
+  } @else {
+    <div class="welcome">
+      <h1>Evidencias de capacitación</h1>
+      <p>
+        Consulta los cursos de tu organización, revisa las evidencias de cada participante y
+        verifica su vigencia.
+      </p>
+      @switch (session.state()) {
+        @case ('guest') {
+          @if(session.demo()){
+            <p>Usa únicamente datos ficticios en la demo local.</p>
+            <button (click)="session.enterDemo()">Abrir demo local</button>
+          } @else {
+            <button (click)="session.login()">Acceder a mi organización</button>
+          }
+        }
+        @case ('unavailable') {
+          <p role="status">El acceso de la organización aún no está configurado en este entorno.</p>
+          <button class="quiet" (click)="session.initialize()">Comprobar acceso</button>
+        }
+        @default {
+          <p role="status">Preparando el acceso…</p>
+        }
+      }
+      @if (session.error()) {
+        <p role="alert">{{ session.error() }}</p>
+      }
+    </div>
+  }
+</main>
+<footer>
+  <span>ZooBeriah Systems</span>
+  <div aria-live="polite">
+    @if (store.health()) {
+      Servicio disponible · {{ store.health()?.stage }}
+    } @else if (store.error()) {
+      {{ store.error() }}
+    } @else if (store.loading()) {
+      Comprobando conexión…
+    }
+    <button class="quiet" [disabled]="store.loading()" (click)="store.refresh()">
+      Comprobar conexión
+    </button>
+  </div>
+</footer>

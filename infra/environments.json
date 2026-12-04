@@ -3,18 +3,21 @@
     "branch": "development",
     "stage": "development",
     "samConfigEnv": "development",
-    "stackName": "capacitacion-y-evidencias-development"
+    "stackName": "aulatraza-development",
+    "host": "aulatraza-dev.lynxpardelle.com"
   },
   "testing": {
     "branch": "testing",
     "stage": "testing",
     "samConfigEnv": "testing",
-    "stackName": "capacitacion-y-evidencias-testing"
+    "stackName": "aulatraza-testing",
+    "host": "aulatraza-test.lynxpardelle.com"
   },
   "production": {
     "branch": "main",
     "stage": "production",
     "samConfigEnv": "production",
-    "stackName": "capacitacion-y-evidencias-production"
+    "stackName": "aulatraza-production",
+    "host": "aulatraza.lynxpardelle.com"
   }
 }

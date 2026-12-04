@@ -1,5 +1,5 @@
 {
-  "name": "capacitacion-y-evidencias",
+  "name": "aulatraza",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -7,11 +7,13 @@
     "node": ">=24.15.0 <25"
   },
   "scripts": {
-    "test": "node --test services/health/index.test.mjs services/domain/*.test.mjs tools/*.test.mjs",
+    "test": "node --test services/health/index.test.mjs services/domain/*.test.mjs services/business/*.test.mjs tools/*.test.mjs",
     "check:config": "node tools/check-config.mjs",
     "test:web": "npm --prefix web test -- --watch=false",
     "build:web": "npm --prefix web run build",
     "dev:api": "node services/local-server.mjs",
-    "dev:web": "npm --prefix web start -- --port 4200 --proxy-config proxy.conf.json"
+    "dev:web": "npm --prefix web start -- --port 4200 --proxy-config proxy.conf.json",
+    "package:web": "npm run build:web && node tools/package-frontend.mjs",
+    "dev:demo": "node services/local-server.mjs --demo"
   }
 }

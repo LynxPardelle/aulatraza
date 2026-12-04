@@ -1,24 +1,21 @@
 version = 0.1
 
 [development.deploy.parameters]
-stack_name = "capacitacion-y-evidencias-development"
-resolve_s3 = true
+stack_name = "aulatraza-development"
 capabilities = "CAPABILITY_IAM"
 confirm_changeset = true
 fail_on_empty_changeset = false
 parameter_overrides = "Stage=development"
 
 [testing.deploy.parameters]
-stack_name = "capacitacion-y-evidencias-testing"
-resolve_s3 = true
+stack_name = "aulatraza-testing"
 capabilities = "CAPABILITY_IAM"
 confirm_changeset = true
 fail_on_empty_changeset = false
 parameter_overrides = "Stage=testing"
 
 [production.deploy.parameters]
-stack_name = "capacitacion-y-evidencias-production"
-resolve_s3 = true
+stack_name = "aulatraza-production"
 capabilities = "CAPABILITY_IAM"
 confirm_changeset = true
 fail_on_empty_changeset = false
